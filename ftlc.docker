@@ -1,0 +1,22 @@
+#!/bin/sh
+set -eu
+
+source_dir=${FTLC_SOURCE_DIR:-.}
+if ! source_dir=$(CDPATH= cd -- "$source_dir" && pwd -P); then
+    printf 'Cannot access source directory: %s\n' "${FTLC_SOURCE_DIR:-.}" >&2
+    exit 1
+fi
+
+case "$source_dir" in
+    *,*)
+        printf 'Source directory paths containing commas are not supported: %s\n' "$source_dir" >&2
+        exit 1
+        ;;
+esac
+
+exec docker run --rm -i --pull=never \
+    --network none --cap-drop ALL --security-opt no-new-privileges \
+    --read-only --tmpfs /tmp \
+    --user "$(id -u):$(id -g)" --env HOME=/tmp \
+    --mount "type=bind,source=$source_dir,target=/work" \
+    --workdir /work ftlc:local "$@"
